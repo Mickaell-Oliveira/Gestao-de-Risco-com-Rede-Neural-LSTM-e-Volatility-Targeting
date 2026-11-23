@@ -18,9 +18,6 @@ class HestonGarchStrategy:
 
         return {
             "Buy & Hold": pd.Series(1, index=df.index),
-            "Nível 1: Apenas Tendência (EMA)": pd.Series(np.where(bullish, 1, 0), index=df.index),
-            "Nível 2: Vol. Real Passada (21d)": self._apply_rule(bullish, df["Z_Score_Real_Past"]),
-            "Nível 3: Meta-Estratégia Heston-GARCH": self._apply_rule(bullish, df["Z_Score_Unified"]),
-            "Nível 4A: Vol. Real Futura (Oráculo 21d)": self._apply_rule(bullish, df["Z_Score_Real_Future_21d"]),
-            "Nível 4B: Vol. Real Futura (Oráculo 5d)": self._apply_rule(bullish, df["Z_Score_Real_Future_5d"]),
+            "Meta-Estratégia Heston-GARCH": self._apply_rule(bullish, df["Z_Score_Unified"]),
+            "Estratégia com Volatilidade Real": self._apply_rule(bullish, df["Z_Score_Real"]),
         }

@@ -79,12 +79,6 @@ class RealVolatilityModel:
     def __init__(self, config=CONFIG):
         self.config = config
 
-    def estimate_past(self, returns, window=None):
-        # Volatilidade realizada passada
-        w = window or self.config["zscore_window"]
-        return returns.rolling(window=w).std() * np.sqrt(252) * 100.0
-
-    def estimate_future_oracle(self, returns, horizon=None):
-        # Volatilidade real futura (Oráculo)
-        h = horizon or self.config["zscore_window"]
-        return returns.rolling(window=h).std().shift(-h) * np.sqrt(252) * 100.0
+    def estimate(self, returns, horizon=5):
+        # Volatilidade real observada
+        return returns.rolling(window=horizon).std().shift(-horizon) * np.sqrt(252) * 100.0

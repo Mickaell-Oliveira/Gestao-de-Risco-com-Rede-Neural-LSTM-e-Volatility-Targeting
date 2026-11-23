@@ -5,7 +5,8 @@ from .config import CONFIG, RESULTS_DIR
 
 
 class ResultPlotter:
-    META_KEY = "Nível 3: Meta-Estratégia Heston-GARCH"
+    META_KEY = "Meta-Estratégia Heston-GARCH"
+    REAL_KEY = "Estratégia com Volatilidade Real"
 
     def __init__(self, output_dir=RESULTS_DIR, config=CONFIG):
         self.output_dir = output_dir
@@ -74,16 +75,13 @@ class ResultPlotter:
         plt.close(fig)
 
     def plot_real_volatility_comparison(self, ibov_res, show=False):
-        fig, ax = plt.subplots(figsize=(13, 6))
+        fig, ax = plt.subplots(figsize=(12, 5.5))
 
-        # Estilo por nível
+        # Estilo limpo (3 curvas)
         styles = {
-            "Buy & Hold": ("#7f7f7f", "--", 1.3),
-            "Nível 1: Apenas Tendência (EMA)": ("#9467bd", ":", 1.5),
-            "Nível 2: Vol. Real Passada (21d)": ("#ff7f0e", "-.", 1.8),
-            "Nível 3: Meta-Estratégia Heston-GARCH": ("#2ca02c", "-", 2.3),
-            "Nível 4A: Vol. Real Futura (Oráculo 21d)": ("#1f77b4", "-", 2.0),
-            "Nível 4B: Vol. Real Futura (Oráculo 5d)": ("#d62728", "-", 2.2),
+            "Buy & Hold": ("#555555", "--", 1.5),
+            self.META_KEY: ("#2ca02c", "-", 2.3),
+            self.REAL_KEY: ("#1f77b4", "-", 2.3),
         }
 
         for name, res in ibov_res.items():
@@ -91,11 +89,11 @@ class ResultPlotter:
             color, ls, lw = styles.get(name, ("black", "-", 1.5))
             ax.plot(ret.index, ret, label=f"{name} ({ret.iloc[-1]:.1f}%)", color=color, linestyle=ls, linewidth=lw)
 
-        ax.set_title("Ibovespa: Impacto da Volatilidade Real vs. Heston-GARCH (2018 - 2025)", fontsize=12, weight="bold")
+        ax.set_title("Ibovespa: Buy & Hold vs. Heston-GARCH vs. Volatilidade Real (2018 - 2025)", fontsize=12, weight="bold")
         ax.set_xlabel("Ano")
         ax.set_ylabel("Retorno Acumulado (%)")
         ax.axhline(0, color="black", linewidth=0.8, linestyle=":")
-        ax.legend(loc="upper left", fontsize=9.5)
+        ax.legend(loc="upper left", fontsize=10)
         plt.tight_layout()
 
         self._save(fig, "grafico_ibov_volatilidade_real.png")
@@ -104,19 +102,19 @@ class ResultPlotter:
         plt.close(fig)
 
     def plot_vol_real_vs_predicted(self, ibov_df, show=False):
-        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(13, 7), sharex=True)
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 6.5), sharex=True)
 
         # Volatilidade anualizada (%)
-        ax1.plot(ibov_df.index, ibov_df["Real_Vol_Past_21d"], label="Vol. Realizada (21d)", color="#ff7f0e", alpha=0.8, linewidth=1.3)
-        ax1.plot(ibov_df.index, ibov_df["Vol_Consensus"], label="Consenso Previsto (Heston-GARCH)", color="#2ca02c", linewidth=1.4)
-        ax1.set_title("Ibovespa: Volatilidade Realizada vs. Prevista e Gatilhos de Z-Score", fontsize=12, weight="bold")
+        ax1.plot(ibov_df.index, ibov_df["Real_Vol"], label="Volatilidade Real (5d)", color="#1f77b4", alpha=0.7, linewidth=1.2)
+        ax1.plot(ibov_df.index, ibov_df["Vol_Consensus"], label="Volatilidade Prevista (Heston-GARCH)", color="#2ca02c", linewidth=1.5)
+        ax1.set_title("Ibovespa: Volatilidade Real vs. Prevista e Gatilho de Pânico", fontsize=12, weight="bold")
         ax1.set_ylabel("Volatilidade Anualizada (%)")
         ax1.legend(loc="upper right", fontsize=9.5)
 
         # Comparação dos Z-Scores
-        ax2.plot(ibov_df.index, ibov_df["Z_Score_Real_Past"], label="Z-Score Vol. Real (21d)", color="#ff7f0e", alpha=0.75, linewidth=1.1)
+        ax2.plot(ibov_df.index, ibov_df["Z_Score_Real"], label="Z-Score Vol. Real", color="#1f77b4", alpha=0.7, linewidth=1.1)
         ax2.plot(ibov_df.index, ibov_df["Z_Score_Unified"], label="Z-Score Heston-GARCH", color="#2ca02c", linewidth=1.3)
-        ax2.axhline(self.config["z_panic"], color="red", linestyle="--", linewidth=1.2, label=f"Gatilho Pânico (Z = {self.config['z_panic']})")
+        ax2.axhline(self.config["z_panic"], color="red", linestyle="--", linewidth=1.2, label=f"Pânico (Z = {self.config['z_panic']})")
         ax2.axhline(0, color="grey", linewidth=0.8)
         ax2.set_ylabel("Z-Score")
         ax2.set_xlabel("Ano")
