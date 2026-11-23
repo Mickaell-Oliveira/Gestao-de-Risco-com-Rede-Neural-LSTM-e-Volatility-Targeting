@@ -34,15 +34,17 @@ def main():
 
     # Tabela consolidada
     comparison = pd.concat([sp_table, ib_table], ignore_index=True)
-    print("\n" + "=" * 88)
-    print("COMPARATIVO FASE 1: S&P 500 vs. IBOVESPA (2018 - 2025)")
-    print("=" * 88)
+    print("\n" + "=" * 98)
+    print("COMPARATIVO FASE 1 + ESTUDO DE VOLATILIDADE REAL: S&P 500 vs. IBOVESPA (2018 - 2025)")
+    print("=" * 98)
     print(comparison.to_string(index=False))
-    print("=" * 88)
+    print("=" * 98)
 
     # Gráficos
     plotter.plot_comparison(sp_res, ib_res)
     plotter.plot_panic_override(ib_df, ib_res)
+    plotter.plot_real_volatility_comparison(ib_res)
+    plotter.plot_vol_real_vs_predicted(ib_df)
     print("\nGráficos atualizados na pasta 'resultados/'.")
 
 

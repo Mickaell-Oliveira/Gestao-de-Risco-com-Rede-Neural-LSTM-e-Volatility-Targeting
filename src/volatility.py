@@ -73,3 +73,18 @@ class GarchModel:
             garch_vol[t] = vol_ann
 
         return pd.Series(garch_vol, index=log_returns.index)
+
+
+class RealVolatilityModel:
+    def __init__(self, config=CONFIG):
+        self.config = config
+
+    def estimate_past(self, returns, window=None):
+        # Volatilidade realizada passada
+        w = window or self.config["zscore_window"]
+        return returns.rolling(window=w).std() * np.sqrt(252) * 100.0
+
+    def estimate_future_oracle(self, returns, horizon=None):
+        # Volatilidade real futura (Oráculo)
+        h = horizon or self.config["zscore_window"]
+        return returns.rolling(window=h).std().shift(-h) * np.sqrt(252) * 100.0
