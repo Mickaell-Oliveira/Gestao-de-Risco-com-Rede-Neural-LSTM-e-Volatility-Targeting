@@ -2,7 +2,7 @@ import os
 import numpy as np
 import pandas as pd
 import yfinance as yf
-from .config import DATA_DIR, CONFIG
+from .config import DATA_DIR, CONFIG, CDI_ANNUAL_RATES
 
 
 class MarketDataLoader:
@@ -25,12 +25,21 @@ class MarketDataLoader:
         # Cálculo de retornos
         returns = close.pct_change().dropna()
         log_returns = np.log(close / close.shift(1)).dropna()
+        cdi_daily = self._build_cdi_series(returns.index, ticker)
 
         return pd.DataFrame({
             "Close": close.loc[returns.index],
             "Returns": returns,
-            "Log_Returns": log_returns
+            "Log_Returns": log_returns,
+            "CDI_Return": cdi_daily
         })
+
+    def _build_cdi_series(self, index, ticker):
+        # Taxa diária composta (apenas Ibovespa)
+        if ticker != "^BVSP":
+            return pd.Series(0.0, index=index)
+        rates = [((1.0 + CDI_ANNUAL_RATES.get(dt.year, 0.10)) ** (1.0 / 252.0)) - 1.0 for dt in index]
+        return pd.Series(rates, index=index)
 
     def _read_cache(self, path):
         if not (os.path.exists(path) and os.path.getsize(path) > 1000):

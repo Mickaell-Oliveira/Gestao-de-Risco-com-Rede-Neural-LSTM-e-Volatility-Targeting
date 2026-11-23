@@ -7,6 +7,7 @@ from .config import CONFIG, RESULTS_DIR
 class ResultPlotter:
     META_KEY = "Meta-Estratégia Heston-GARCH"
     REAL_KEY = "Estratégia com Volatilidade Real"
+    PHASE2_KEY = "Fase 2: Volatility Targeting + CDI"
 
     def __init__(self, output_dir=RESULTS_DIR, config=CONFIG):
         self.output_dir = output_dir
@@ -122,6 +123,55 @@ class ResultPlotter:
 
         plt.tight_layout()
         self._save(fig, "grafico_vol_real_vs_prevista_ibov.png")
+        if show:
+            plt.show()
+        plt.close(fig)
+
+    def plot_phase2_comparison(self, ibov_res, show=False):
+        fig, ax = plt.subplots(figsize=(12, 5.5))
+
+        # Curvas da evolução (Ibovespa)
+        bh = (ibov_res["Buy & Hold"]["equity_curve"] - 1.0) * 100.0
+        f1 = (ibov_res[self.META_KEY]["equity_curve"] - 1.0) * 100.0
+        f2 = (ibov_res[self.PHASE2_KEY]["equity_curve"] - 1.0) * 100.0
+
+        ax.plot(bh.index, bh, label=f"Buy & Hold Ibovespa ({bh.iloc[-1]:.1f}%)", color="#555555", linestyle="--", linewidth=1.5)
+        ax.plot(f1.index, f1, label=f"Fase 1: Heston-GARCH Binária ({f1.iloc[-1]:.1f}%)", color="#2ca02c", linewidth=2.0)
+        ax.plot(f2.index, f2, label=f"Fase 2: Volatility Targeting + CDI ({f2.iloc[-1]:.1f}%)", color="#1f3a5f", linewidth=2.5)
+
+        ax.set_title("Ibovespa: Evolução da Fase 1 para a Fase 2 (Volatility Targeting + CDI)", fontsize=12, weight="bold")
+        ax.set_xlabel("Ano")
+        ax.set_ylabel("Retorno Acumulado (%)")
+        ax.axhline(0, color="black", linewidth=0.8, linestyle=":")
+        ax.legend(loc="upper left", fontsize=10)
+        plt.tight_layout()
+
+        self._save(fig, "grafico_fase2_volatility_targeting_ibov.png")
+        if show:
+            plt.show()
+        plt.close(fig)
+
+    def plot_phase2_allocation(self, ibov_df, ibov_res, show=False):
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 6.8), sharex=True, gridspec_kw={"height_ratios": [1, 1.2]})
+
+        # Painel superior: Volatilidade vs. Alvo
+        ax1.plot(ibov_df.index, ibov_df["Vol_Consensus"], label="Volatilidade Prevista (Heston-GARCH)", color="#2ca02c", linewidth=1.3)
+        ax1.axhline(self.config["target_vol"], color="#d62728", linestyle="--", linewidth=1.3, label=f"Volatilidade-Alvo ({self.config['target_vol']:.0f}% a.a.)")
+        ax1.set_title("Fase 2 (Ibovespa): Termostato de Risco e Alocação Dinâmica (Ações vs. CDI)", fontsize=12, weight="bold")
+        ax1.set_ylabel("Volatilidade (% a.a.)")
+        ax1.legend(loc="upper right", fontsize=9.5)
+
+        # Painel inferior: Composição da carteira
+        w_stock = ibov_res[self.PHASE2_KEY]["executed_pos"] * 100.0
+        ax2.fill_between(w_stock.index, 0, w_stock, color="#2ca02c", alpha=0.65, label="Ações Ibovespa (%)")
+        ax2.fill_between(w_stock.index, w_stock, 100, color="#6baed6", alpha=0.45, label="Renda Fixa CDI (%)")
+        ax2.set_ylabel("Alocação (%)")
+        ax2.set_xlabel("Ano")
+        ax2.set_ylim(0, 100)
+        ax2.legend(loc="lower left", fontsize=9.5)
+
+        plt.tight_layout()
+        self._save(fig, "grafico_fase2_alocacao_dinamica_ibov.png")
         if show:
             plt.show()
         plt.close(fig)

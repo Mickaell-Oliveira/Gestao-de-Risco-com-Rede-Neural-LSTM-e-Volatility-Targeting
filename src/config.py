@@ -13,11 +13,25 @@ CONFIG = {
     "op_cost": 0.001,               # Custo por trade (0,1%)
     "z_calm": 0.5,                  # Limiar de calma
     "z_panic": 1.8,                 # Gatilho de pânico
+    "target_vol": 15.0,             # Volatilidade-alvo Fase 2 (%)
     "heston_sims": 300,             # Trajetórias Monte Carlo
     "heston_horizon_days": 30,      # Horizonte Heston (dias)
     "garch_window": 250,            # Janela GARCH (1 ano)
     "zscore_window": 21,            # Janela Z-score (1 mês)
     "seed": 42                      # Semente fixa
+}
+
+# Taxas anuais do CDI (BCB/SGS)
+CDI_ANNUAL_RATES = {
+    2017: 0.0993,
+    2018: 0.0642,
+    2019: 0.0596,
+    2020: 0.0276,
+    2021: 0.0442,
+    2022: 0.1239,
+    2023: 0.1304,
+    2024: 0.1088,
+    2025: 0.1365
 }
 
 # Parâmetros por ativo
