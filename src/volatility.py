@@ -82,3 +82,135 @@ class RealVolatilityModel:
     def estimate(self, returns, horizon=5):
         # Volatilidade real observada
         return returns.rolling(window=horizon).std().shift(-horizon) * np.sqrt(252) * 100.0
+
+
+class VolatilityDatasetBuilder:
+    FEATURES = ("Returns", "Abs_Return", "Vol_5", "Vol_21", "Vol_60")
+
+    def __init__(self, config=CONFIG):
+        self.config = config
+
+    def compute(self, df):
+        # Features conhecidas em t e alvo futuro de 5 pregões
+        out = df.copy()
+        ret = out["Returns"]
+        out["Abs_Return"] = ret.abs()
+        for janela in (5, 21, 60):
+            out[f"Vol_{janela}"] = ret.rolling(janela).std() * np.sqrt(252) * 100.0
+        h = self.config["lstm_horizon"]
+        out["Real_Vol_Future"] = ret.rolling(h).std().shift(-h) * np.sqrt(252) * 100.0
+        return out
+
+    def sequences(self, df, scaler):
+        # Sequências de 60 pregões por data de decisão
+        features = scaler.transform(df[list(self.FEATURES)].fillna(0.0))
+        lookback = self.config["lstm_seq_len"]
+        xs, positions = [], []
+        for t in range(lookback - 1, len(df)):
+            bloco = df.iloc[t - lookback + 1:t + 1][list(self.FEATURES)]
+            if bloco.isna().any().any():
+                continue
+            xs.append(features[t - lookback + 1:t + 1])
+            positions.append(t)
+        return np.asarray(xs, dtype="float32"), np.asarray(positions, dtype=int)
+
+
+class LSTMVolatilityModel:
+    def __init__(self, config=CONFIG):
+        self.config = config
+
+    def _new_model(self, n_features):
+        import tensorflow as tf
+
+        tf.keras.backend.clear_session()
+        tf.keras.utils.set_random_seed(self.config["seed"])
+        model = tf.keras.Sequential([
+            tf.keras.layers.Input((self.config["lstm_seq_len"], n_features)),
+            tf.keras.layers.LSTM(32),
+            tf.keras.layers.Dropout(0.10),
+            tf.keras.layers.Dense(16, activation="relu"),
+            tf.keras.layers.Dense(1),
+        ])
+        model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=0.001), loss="mse")
+        return model
+
+    def fit_predict_year(self, df, year, builder):
+        import tensorflow as tf
+        from sklearn.preprocessing import StandardScaler
+
+        val_start = pd.Timestamp(year=year - 1, month=1, day=1)
+        test_start = pd.Timestamp(year=year, month=1, day=1)
+        idx = df.index
+        h = self.config["lstm_horizon"]
+
+        # Escalonamento restrito ao treino e proteção contra vazamento de horizonte
+        train_rows = df.loc[idx < val_start, list(builder.FEATURES)].dropna()
+        scaler = StandardScaler().fit(train_rows)
+        X, pos = builder.sequences(df, scaler)
+        dates = idx[pos]
+        end_pos = pos + h
+        label_end = pd.DatetimeIndex([idx[p] if p < len(idx) else pd.NaT for p in end_pos])
+        target = df["Real_Vol_Future"].to_numpy()[pos]
+        has_label = np.isfinite(target) & (target > 0)
+
+        train = (dates < val_start) & (label_end < val_start) & has_label
+        val = (dates >= val_start) & (dates < test_start) & (label_end < test_start) & has_label
+        test = dates.year == year
+
+        model = self._new_model(X.shape[-1])
+        callbacks = [
+            tf.keras.callbacks.EarlyStopping(
+                monitor="val_loss",
+                patience=self.config["lstm_patience"],
+                restore_best_weights=True,
+            )
+        ]
+        history = model.fit(
+            X[train],
+            np.log(target[train]),
+            validation_data=(X[val], np.log(target[val])),
+            epochs=self.config["lstm_epochs"],
+            batch_size=self.config["lstm_batch_size"],
+            callbacks=callbacks,
+            shuffle=False,
+            verbose=0,
+        )
+        pred = np.exp(model.predict(X[test], verbose=0).ravel())
+        result = pd.Series(pred, index=dates[test], name="LSTM_Vol")
+        return result, history.history
+
+    def estimate(self, df, builder):
+        # Previsão walk-forward anual (2024 e 2025)
+        parts, histories = [], {}
+        for year in self.config["lstm_test_years"]:
+            pred, histories[year] = self.fit_predict_year(df, year, builder)
+            parts.append(pred)
+        return pd.concat(parts).sort_index(), histories
+
+
+class GarchHorizonModel:
+    def __init__(self, config=CONFIG):
+        self.config = config
+
+    def estimate(self, returns, dates):
+        # GARCH(1,1) para horizonte de 5 pregões
+        out = pd.Series(index=dates, dtype=float, name="GARCH_Vol")
+        window = self.config["garch_window"]
+        horizon = self.config["lstm_horizon"]
+        for date in dates:
+            history = returns.loc[:date].iloc[-window:]
+            if len(history) != window or history.isna().any():
+                continue
+            am = arch_model(
+                history.to_numpy() * 100.0,
+                mean="Zero",
+                vol="GARCH",
+                p=1,
+                q=1,
+                dist="normal",
+                rescale=False,
+            )
+            fit = am.fit(disp="off", show_warning=False)
+            variances = fit.forecast(horizon=horizon, reindex=False).variance.iloc[-1].to_numpy()
+            out.loc[date] = np.sqrt(variances.mean() * 252.0)
+        return out

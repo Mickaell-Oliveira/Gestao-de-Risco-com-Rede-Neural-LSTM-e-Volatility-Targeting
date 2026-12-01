@@ -18,7 +18,13 @@ CONFIG = {
     "heston_horizon_days": 30,      # Horizonte Heston (dias)
     "garch_window": 250,            # Janela GARCH (1 ano)
     "zscore_window": 21,            # Janela Z-score (1 mês)
-    "seed": 42                      # Semente fixa
+    "seed": 42,                     # Semente fixa
+    "lstm_horizon": 5,              # Horizonte LSTM (pregões)
+    "lstm_seq_len": 60,             # Janela da sequência LSTM
+    "lstm_test_years": (2024, 2025),# Anos de teste walk-forward
+    "lstm_epochs": 80,              # Máximo de épocas
+    "lstm_batch_size": 32,          # Tamanho do lote
+    "lstm_patience": 8              # Paciência early stopping
 }
 
 # Taxas anuais do CDI (BCB/SGS)

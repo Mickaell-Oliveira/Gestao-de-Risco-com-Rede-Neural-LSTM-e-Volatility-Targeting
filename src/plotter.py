@@ -176,6 +176,41 @@ class ResultPlotter:
             plt.show()
         plt.close(fig)
 
+    def plot_phase3_lstm(self, forecast_df, p3_results, show=False):
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 6.8), sharex=True)
+
+        # Painel superior: Previsão vs. Volatilidade Realizada (5d)
+        valid = forecast_df.dropna(subset=["Real_Vol_Future"])
+        ax1.plot(valid.index, valid["Real_Vol_Future"], label="Volatilidade Realizada (5d)", color="#555555", alpha=0.55, linewidth=1.2)
+        ax1.plot(valid.index, valid["GARCH"], label="GARCH (5 passos)", color="#2ca02c", linewidth=1.4, alpha=0.85)
+        ax1.plot(valid.index, valid["LSTM"], label="LSTM (treino 2017)", color="#1f3a5f", linewidth=1.8)
+        ax1.set_title("Fase 3 (Ibovespa 2024–2025): Previsão de Volatilidade e Desempenho da Carteira", fontsize=12, weight="bold")
+        ax1.set_ylabel("Volatilidade (% a.a.)")
+        ax1.legend(loc="upper right", ncol=3, fontsize=9)
+
+        # Painel inferior: Retorno acumulado (%) no período de teste
+        styles = {
+            "Buy & Hold": ("#555555", "--", 1.5),
+            "Histórica 21d": ("#ff7f0e", ":", 1.8),
+            "GARCH": ("#2ca02c", "-", 2.0),
+            "LSTM": ("#1f3a5f", "-", 2.5),
+        }
+        for name in ("Buy & Hold", "Histórica 21d", "GARCH", "LSTM"):
+            ret = (p3_results[name]["equity_curve"] - 1.0) * 100.0
+            color, ls, lw = styles[name]
+            ax2.plot(ret.index, ret, label=f"{name} ({ret.iloc[-1]:.2f}%)", color=color, linestyle=ls, linewidth=lw)
+
+        ax2.axhline(0, color="black", linewidth=0.8, linestyle=":")
+        ax2.set_ylabel("Retorno Acumulado (%)")
+        ax2.set_xlabel("Data")
+        ax2.legend(loc="upper left", ncol=2, fontsize=9.5)
+
+        plt.tight_layout()
+        self._save(fig, "grafico_fase3_lstm_ibov.png")
+        if show:
+            plt.show()
+        plt.close(fig)
+
     def _save(self, fig, filename):
         os.makedirs(self.output_dir, exist_ok=True)
         path = os.path.join(self.output_dir, filename)
